@@ -5,7 +5,7 @@
 <!-- aethis-bible: public-messaging.md#2-headlines-ranked (secondary) -->
 **Determinism for the stochastic age.**
 
-Compile legislation, policy, and contracts into formal logic. Get the same correct answer every time, with a full audit trail back to the source clause — no LLM in the decision path.
+Compile legislation, policy, and contracts into formal logic. Same input, same answer, every time, with an audit trail available on request — no LLM in the decision path.
 
 [![Docs](https://img.shields.io/badge/Docs-docs.aethis.ai-0A66C2?logo=readthedocs&logoColor=white)](https://docs.aethis.ai) &nbsp; [![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f.svg)](https://opensource.org/licenses/MIT)
 
@@ -47,20 +47,24 @@ Once registered, your agent has a deterministic `aethis_decide` / `aethis_explai
        "car.defect.origin": "design",
        "car.project.value_millions_gbp": 250,
      },
+     include_trace=true,
    )
 
-   decision    : not_eligible
-   ruleset     : aethis/construction-all-risks
-   engine      : aethis-core@0.27.0  (no LLM in decision path)
-   trace       :
-     satisfied      policy_period            (Cl.3)
-     satisfied      access_exclusion         (Cl.8)   access damage triggers exclusion
-     satisfied      enhanced_cover           (Cl.9.1) ≥£100M would normally reinstate
-     not_satisfied  carveback_qualification  (Cl.9.2) design-defect carveback bites
-     not_satisfied  pioneer_override         (Cl.9.3) project < £500M, no override
+   decision         : not_eligible
+   slug             : aethis/construction-all-risks
+   ruleset_id       : construction-all-risks:20261023-d64e7abd
+   engine_version   : aethis-core@0.69.0
+   fields_provided  : 4 of 14
+   trace.group_statuses
+     policy_period_valid   satisfied
+     damage_eligibility    not_satisfied
+     (five other groups)   pending
+   trace.failure_reasons
+     carve_back_non_access_damage             car.claim.is_access_damage = true    (Clause 7)
+     access_damage_enhanced_cover_reinstated  car.defect.origin = design           (Clause 9)
 ```
 
-The engine asked four of eleven questions and short-circuited.
+That is a real response from 23 December 2026, shortened. The policy wording is synthetic. Four of the ruleset's 14 fields were enough to decide this case, so the other groups stay pending. The trace is off unless you ask for it.
 
 ### Python SDK — embed in your service
 
@@ -135,11 +139,10 @@ curl -s -X POST https://api.aethis.ai/api/v1/public/decide \
                                                              │
                                                              ▼
             ┌────────────────────────────────────────────────────────────┐
-            │  decide(ruleset, field_values) → decision + trace + schema │
-            <!-- aethis-bible: claims.md#latency -->
-            │  • <1ms median decision                                    │
-            │  • no LLM in the path                                      │
-            │  • audit trail back to source clause                       │
+            │  decide(ruleset, field_values) → decision + schema         │
+            │  • no language model in the request path                   │
+            │  • same input, same answer                                 │
+            │  • audit trail available on request                        │
             └────────────────────────────────────────────────────────────┘
 ```
 
@@ -150,7 +153,7 @@ The engine asks the **smallest** set of questions needed to reach a decision (co
 | Repo | What it is |
 |---|---|
 | [**confidently-wrong-benchmark**](https://github.com/Aethis-ai/confidently-wrong-benchmark) | The Simpson 2026 paper, the 225-scenario benchmark across four domains, and the LegalBench external-validation harness (949 held-out cases, 9 tasks). Reproducible end-to-end. |
-| [**aethis-examples**](https://github.com/Aethis-ai/aethis-examples) | Runnable example rulesets. `uv run run_tests.py` and you'll see decisions trace through real rules in seconds. |
+| [**aethis-examples**](https://github.com/Aethis-ai/aethis-examples) | Runnable example rulesets. `uv run run_tests.py concessionary-travel-pass/` runs six cases against the live API, no key needed. |
 | [**aethis-skills**](https://github.com/Aethis-ai/aethis-skills) | Agent skills for Claude Code and other agentic IDEs — pre-built workflows for authoring rulesets, debugging, and publishing. |
 
 ## Research
@@ -158,7 +161,7 @@ The engine asks the **smallest** set of questions needed to reach a decision (co
 > [**Confidently Wrong: Exception Chain Collapse in Frontier LLM Rule Evaluation**](https://github.com/Aethis-ai/confidently-wrong-benchmark/blob/main/paper/Simpson_Exception_Chain_Collapse_2026.md) — Simpson, Kozak, Doake (v3.13, July 2026).
 
 <!-- aethis-bible: claims.md#internal-benchmark--corrected-canonical-claims -->
-On a 68-scenario adversarial suite of nested exception chains, frontier models scored 88–100% against the benchmark's formal rule fixtures; a compiled ruleset agrees with those fixtures by construction (Simpson 2026 §6.3). External validation on Stanford's LegalBench: significantly more accurate than Claude Opus 4.7 and GPT-5.4 across 9 tasks and 949 held-out cases (Simpson 2026 §6.10).
+On a 68-scenario adversarial suite of nested exception chains, frontier models scored 88–100% against the benchmark's formal rule fixtures; a compiled ruleset agrees with those fixtures by construction (Simpson 2026 §6.3). A pipeline using Claude Sonnet 4.6 to extract facts and Aethis to apply the rules scored 94.8% on 949 held-out LegalBench cases, significantly better than three frontier models alone (Simpson 2026 §6.10).
 
 Reproducible benchmark + LegalBench harness: [Aethis-ai/confidently-wrong-benchmark](https://github.com/Aethis-ai/confidently-wrong-benchmark).
 
